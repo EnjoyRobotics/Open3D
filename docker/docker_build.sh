@@ -87,8 +87,8 @@ if [[ "${CMAKE_AARCH}" == "arm64" ]]; then
 fi
 # do cmake pending on the architecture
 CMAKE_VERSION=cmake-3.31.8-linux-${CMAKE_AARCH}
-CUDA_VERSION=13.2.1-cudnn
-CUDA_VERSION_LATEST=13.2.1-cudnn
+CUDA_VERSION=13.3.0-cudnn
+CUDA_VERSION_LATEST=13.3.0-cudnn
 
 print_usage_and_exit_docker_build() {
     echo "$__usage_docker_build"
@@ -263,6 +263,8 @@ ci_build() {
         --build-arg BUILD_PYTORCH_OPS="${BUILD_PYTORCH_OPS}" \
         --build-arg PACKAGE="${PACKAGE}" \
         --build-arg BUILD_SYCL_MODULE="${BUILD_SYCL_MODULE}" \
+        --build-arg BUILD_GUI="${BUILD_GUI:-ON}" \
+        --build-arg BUILD_LIBREALSENSE="${BUILD_LIBREALSENSE:-ON}" \
         --build-arg CI="${CI:-}" \
         -t "${DOCKER_TAG}" \
         -f docker/Dockerfile.ci .
@@ -337,15 +339,17 @@ ci_build() {
     export DOCKER_TAG=open3d-ci:5-ml-noble-sbsa
 
     export BASE_IMAGE=nvidia/cuda:${CUDA_VERSION_LATEST}-devel-ubuntu22.04
-    export DEVELOPER_BUILD=ON
+    export DEVELOPER_BUILD=OFF
     export CCACHE_TAR_NAME=open3d-ci-5-ml-noble-sbsa
     export PYTHON_VERSION=3.12
-    export BUILD_SHARED_LIBS=OFF
+    export BUILD_SHARED_LIBS=ON
     export BUILD_CUDA_MODULE=ON
-    export BUILD_TENSORFLOW_OPS=ON
-    export BUILD_PYTORCH_OPS=ON
+    export BUILD_TENSORFLOW_OPS=OFF
+    export BUILD_PYTORCH_OPS=OFF
+    export BUILD_LIBREALSENSE=OFF
     export PACKAGE=OFF
     export BUILD_SYCL_MODULE=OFF
+    export BUILD_GUI=OFF
 }
 
 cpu-static_export_env() {

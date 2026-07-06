@@ -17,6 +17,7 @@ ARG BUILD_TENSORFLOW_OPS
 ARG BUILD_PYTORCH_OPS
 ARG PACKAGE
 ARG BUILD_SYCL_MODULE
+ARG BUILD_GUI=ON
 ARG CI
 
 RUN if [[ -z "${DEVELOPER_BUILD}"      ]]; then echo "Error: ARG DEVELOPER_BUILD      not specified."; exit 1; fi \
@@ -28,7 +29,8 @@ RUN if [[ -z "${DEVELOPER_BUILD}"      ]]; then echo "Error: ARG DEVELOPER_BUILD
  && if [[ -z "${BUILD_TENSORFLOW_OPS}" ]]; then echo "Error: ARG BUILD_TENSORFLOW_OPS not specified."; exit 1; fi \
  && if [[ -z "${BUILD_PYTORCH_OPS}"    ]]; then echo "Error: ARG BUILD_PYTORCH_OPS    not specified."; exit 1; fi \
  && if [[ -z "${PACKAGE}"              ]]; then echo "Error: ARG PACKAGE              not specified."; exit 1; fi \
- && if [[ -z "${BUILD_SYCL_MODULE}"    ]]; then echo "Error: ARG BUILD_SYCL_MODULE    not specified."; exit 1; fi
+ && if [[ -z "${BUILD_SYCL_MODULE}"    ]]; then echo "Error: ARG BUILD_SYCL_MODULE    not specified."; exit 1; fi \
+ && if [[ -z "${BUILD_GUI}"            ]]; then echo "Error: ARG BUILD_GUI            not specified."; exit 1; fi
 
 # Fix Nvidia repo key rotation issue
 # https://forums.developer.nvidia.com/t/notice-cuda-linux-repository-key-rotation/212771
@@ -53,6 +55,7 @@ ENV BUILD_TENSORFLOW_OPS=${BUILD_TENSORFLOW_OPS}
 ENV BUILD_PYTORCH_OPS=${BUILD_PYTORCH_OPS}
 ENV PACKAGE=${PACKAGE}
 ENV BUILD_SYCL_MODULE=${BUILD_SYCL_MODULE}
+ENV BUILD_GUI=${BUILD_GUI}
 
 # Prevent interactive inputs when installing packages
 ENV DEBIAN_FRONTEND=noninteractive
@@ -76,6 +79,7 @@ RUN apt-get update && apt-get install -y \
     zlib1g \
     zlib1g-dev \
     libssl-dev \
+    libcurl4-openssl-dev \
     libbz2-dev \
     libreadline-dev \
     libsqlite3-dev \
@@ -181,7 +185,11 @@ RUN --mount=type=cache,target=/root/.cache/ccache,sharing=locked \
     else \
         export CMAKE_CXX_COMPILER=g++; \
         export CMAKE_C_COMPILER=gcc; \
-        export BUILD_ISPC_MODULE=ON; \
+        if [ "$(uname -m)" = "aarch64" ]; then \
+            export BUILD_ISPC_MODULE=OFF; \
+        else \
+            export BUILD_ISPC_MODULE=ON; \
+        fi; \
     fi \
  && mkdir build \
  && cd build \
@@ -191,16 +199,22 @@ RUN --mount=type=cache,target=/root/.cache/ccache,sharing=locked \
           -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER} \
           -DBUILD_SYCL_MODULE=${BUILD_SYCL_MODULE} \
           -DBUILD_ISPC_MODULE=${BUILD_ISPC_MODULE} \
-          -DDEVELOPER_BUILD=${DEVELOPER_BUILD} \
-          -DBUILD_LIBREALSENSE=ON \
+          -DDEVELOPER_BUILD=OFF \
+          -DBUILD_LIBREALSENSE=OFF \
           -DBUILD_CUDA_MODULE=${BUILD_CUDA_MODULE} \
-          -DBUILD_COMMON_CUDA_ARCHS=ON \
+          -DBUILD_COMMON_CUDA_ARCHS=OFF \
+          -DCMAKE_CUDA_ARCHITECTURES=87 \
           -DBUILD_COMMON_ISPC_ISAS=${BUILD_ISPC_MODULE} \
-          -DBUILD_TENSORFLOW_OPS=${BUILD_TENSORFLOW_OPS} \
-          -DBUILD_PYTORCH_OPS=${BUILD_PYTORCH_OPS} \
-          -DBUILD_UNIT_TESTS=ON \
-          -DBUILD_BENCHMARKS=ON \
+          -DBUILD_TENSORFLOW_OPS=OFF \
+          -DBUILD_PYTORCH_OPS=OFF \
+          -DBUILD_GUI=OFF \
+          -DBUILD_UNIT_TESTS=OFF \
+          -DBUILD_BENCHMARKS=OFF \
           -DBUILD_EXAMPLES=OFF \
+          -DBUILD_WEBRTC=OFF \
+          -DBUILD_AZURE_KINECT=OFF \
+          -DUSE_SYSTEM_OPENSSL=ON \
+          -DUSE_SYSTEM_CURL=ON \
           -DCMAKE_INSTALL_PREFIX=~/open3d_install \
           .. \
  && export NPROC=$(($(nproc)+2)) \
@@ -208,8 +222,8 @@ RUN --mount=type=cache,target=/root/.cache/ccache,sharing=locked \
  && make build-examples-iteratively -j$NPROC `# to save disk space` \
  && make install-pip-package -j$NPROC \
  && make install -j$NPROC \
- && if [[ "${PACKAGE}" = "ON" ]]; then make package; fi \
- && if [[ "${PACKAGE}" = "VIEWER" ]]; then make package-Open3DViewer-deb; fi \
+#  && if [[ "${PACKAGE}" = "ON" ]]; then make package; fi \
+#  && if [[ "${PACKAGE}" = "VIEWER" ]]; then make package-Open3DViewer-deb; fi \
  && if [[ "${CI:-}a" != "a" ]]; then rm -rf _deps assimp embree ipp mkl mkl_install webrtc librealsense; fi
 # If CI is not null or unset, remove all large build folders to save disk space
 
